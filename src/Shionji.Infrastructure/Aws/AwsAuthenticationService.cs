@@ -1,28 +1,37 @@
-using System.ComponentModel;
 using System.Diagnostics;
-using System.Text.RegularExpressions;
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Web;
 using Amazon;
 using Amazon.Runtime;
+using Amazon.Runtime.Credentials.Internal;
+using Amazon.Runtime.SharedInterfaces;
 using Amazon.SecurityToken;
 using Amazon.SecurityToken.Model;
+using Amazon.Signin;
 using Shionji.Domain.Ports;
 using Shionji.Domain.Resolution;
 using Shionji.Domain.ValueObjects;
 
 namespace Shionji.Infrastructure.Aws;
 
-public sealed partial class AwsAuthenticationService : IAwsAuthenticationService
+public sealed class AwsAuthenticationService : IAwsAuthenticationService
 {
-    public const string BrowserHandledArgument = "--aws-login-browser-handled";
     private readonly AwsClientFactory _factory;
-    private readonly IAwsCliRunner _cli;
     private readonly Action<Uri> _openBrowser;
+    private readonly Func<AwsContext, AmazonSigninClient> _createSignin;
     private readonly Func<AWSCredentials, AwsContext, IAmazonSecurityTokenService> _createSts;
+    private readonly LoginProfileStore _profiles;
 
-    public AwsAuthenticationService(AwsClientFactory factory, string applicationPath)
-        : this(factory,
-            new AwsCliRunner($"\"{applicationPath.Replace('\\', '/')}\" {BrowserHandledArgument} %s"),
-            uri => Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }),
+    public AwsAuthenticationService(AwsClientFactory factory)
+        : this(factory, uri => Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })?.Dispose(),
+            aws => new AmazonSigninClient(new AnonymousAWSCredentials(), new AmazonSigninConfig
+            {
+                RegionEndpoint = RegionEndpoint.GetBySystemName(aws.Region.Value),
+                IgnoreConfiguredEndpointUrls = true,
+                MaxErrorRetry = 0,
+            }),
             (credentials, aws) => new AmazonSecurityTokenServiceClient(credentials,
                 new AmazonSecurityTokenServiceConfig
                 {
@@ -33,14 +42,15 @@ public sealed partial class AwsAuthenticationService : IAwsAuthenticationService
     {
     }
 
-    internal AwsAuthenticationService(
-        AwsClientFactory factory, IAwsCliRunner cli, Action<Uri> openBrowser,
+    internal AwsAuthenticationService(AwsClientFactory factory, Action<Uri> openBrowser,
+        Func<AwsContext, AmazonSigninClient> createSignin,
         Func<AWSCredentials, AwsContext, IAmazonSecurityTokenService> createSts)
     {
         _factory = factory;
-        _cli = cli;
         _openBrowser = openBrowser;
+        _createSignin = createSignin;
         _createSts = createSts;
+        _profiles = factory.CreateLoginProfileStore();
     }
 
     public async Task<ErrorDetail?> LoginAsync(
@@ -48,69 +58,76 @@ public sealed partial class AwsAuthenticationService : IAwsAuthenticationService
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromMinutes(10));
-        var browserOpened = false;
-        var needsInput = false;
-        var incompatibleProfile = false;
-        var unsupportedCommand = false;
-        ErrorDetail? browserError = null;
         try
         {
-            // 実プロセスの開始やブラウザの起動で UI スレッドを止めない。
-            var exitCode = await Task.Run(() => _cli.RunAsync(
-                ["login", "--profile", aws.Profile.Value, "--region", aws.Region.Value,
-                    "--no-cli-pager", "--no-cli-auto-prompt", "--color", "off"],
-                line =>
-                {
-                    needsInput |= line.Contains("(y/n)", StringComparison.OrdinalIgnoreCase)
-                        || line.Contains("EOF", StringComparison.OrdinalIgnoreCase);
-                    incompatibleProfile |= line.Contains("already configured", StringComparison.OrdinalIgnoreCase)
-                        && line.Contains("credentials", StringComparison.OrdinalIgnoreCase);
-                    unsupportedCommand |= line.Contains("Invalid choice", StringComparison.OrdinalIgnoreCase);
-                    if (browserOpened || FindAuthorizationUri(line) is not { } uri)
-                        return;
-
-                    browserOpened = true;
-                    try
-                    {
-                        progress.Report(new(AwsLoginStage.OpeningBrowser));
-                        _openBrowser(uri);
-                        progress.Report(new(AwsLoginStage.WaitingForApproval));
-                    }
-                    catch (Exception)
-                    {
-                        browserError = Error("BrowserOpenFailed", "ブラウザを起動できませんでした。既定のブラウザを確認してください。");
-                        timeout.Cancel();
-                    }
-                }, timeout.Token), timeout.Token);
-
-            progress.Report(new(AwsLoginStage.ProcessExited, exitCode));
-
-            if (needsInput)
-                return Error("InteractiveInputRequired", "プロファイルの変更確認が必要です。ターミナルで aws login を実行してください。既存の認証設定は上書きしていません。");
-            if (incompatibleProfile)
-                return Error("IncompatibleProfile", "このプロファイルには別方式の資格情報が設定されています。SSO は既存の「SSO ログイン」を使用し、aws login には専用のプロファイルを指定してください。");
-            if (unsupportedCommand)
-                return Error("AwsLoginUnsupported", "aws login に対応した AWS CLI v2（2.32.0 以降）に更新してください。");
-            return exitCode == 0 ? null : Error("AwsLoginFailed",
-                $"aws login が終了コード {exitCode} で失敗しました。ブラウザでの承認とプロファイルの設定を確認してください。");
+            return await Task.Run(() => SignInAsync(aws, progress, timeout.Token), timeout.Token);
         }
-        catch (OperationCanceledException) when (browserError is not null)
-        {
-            return browserError;
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
         {
             return Error("AwsLoginTimeout", "認証がタイムアウトしました。もう一度ログインしてください。");
         }
-        catch (OperationCanceledException) { throw; }
-        catch (Win32Exception ex) when (ex.NativeErrorCode is 2 or 3)
+        catch (HttpListenerException)
         {
-            return Error("AwsCliNotFound", "AWS CLI が見つかりません。AWS CLI v2（2.32.0 以降）をインストールして PATH を通し、Shionji を再起動してください。");
+            return Error("CallbackFailed", "ブラウザからの応答を受け取れませんでした。もう一度ログインしてください。");
         }
         catch (Exception)
         {
-            return Error("AwsLoginFailed", "aws login を実行できませんでした。AWS CLI のインストールと実行権限を確認してください。");
+            return Error("AwsLoginFailed", "AWS にログインできませんでした。通信環境、サインイン権限、プロファイルの設定を確認してください。");
         }
+    }
+
+    private async Task<ErrorDetail?> SignInAsync(AwsContext aws, IProgress<AwsLoginProgress> progress, CancellationToken token)
+    {
+        if (_profiles.CheckOrUpdate(aws) is { } error)
+            return error;
+
+        using var client = _createSignin(aws);
+        ICoreAmazonSignin signin = client;
+        using var callback = new LoginCallback();
+        var state = Guid.NewGuid().ToString();
+        var verifier = LoginUtils.Base64UrlEncode(RandomNumberGenerator.GetBytes(48));
+        var query = HttpUtility.ParseQueryString("");
+        query["response_type"] = "code";
+        query["client_id"] = LoginUtils.ClientIdSameDevice;
+        query["scope"] = "openid";
+        query["redirect_uri"] = callback.RedirectUri.AbsoluteUri;
+        query["state"] = state;
+        query["code_challenge"] = LoginUtils.Base64UrlEncode(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)));
+        query["code_challenge_method"] = "SHA-256";
+        var authorize = new UriBuilder(signin.GetBaseEndpoint()) { Path = "/v1/authorize", Query = query.ToString() };
+
+        token.ThrowIfCancellationRequested();
+        progress.Report(new(AwsLoginStage.OpeningBrowser));
+        try
+        {
+            _openBrowser(authorize.Uri);
+        }
+        catch (Exception)
+        {
+            return Error("BrowserOpenFailed", "ブラウザを起動できませんでした。既定のブラウザを確認してください。");
+        }
+        progress.Report(new(AwsLoginStage.WaitingForApproval));
+        var code = await callback.ReceiveAsync(state, token);
+        if (code is null)
+            return Error("ApprovalDenied", "ブラウザで承認されませんでした。必要に応じてもう一度ログインしてください。");
+
+        progress.Report(new(AwsLoginStage.ExchangingCode));
+        // SDK が DPoP の鍵と証明を生成し、更新用のトークンと一緒に標準キャッシュへ保存する。
+        var result = await signin.CreateOAuth2TokenAsync(new CoreCreateOAuth2TokenRequest
+        {
+            TokenInput = new CoreCreateOAuth2TokenRequestBody
+            {
+                ClientId = LoginUtils.ClientIdSameDevice,
+                GrantType = "authorization_code",
+                RedirectUri = callback.RedirectUri.AbsoluteUri,
+                Code = code,
+                CodeVerifier = verifier,
+            },
+        }, true, token);
+        token.ThrowIfCancellationRequested();
+        var session = LoginUtils.ExtractLoginSessionFromIdentityToken(result.TokenOutput.IdToken);
+        return _profiles.CheckOrUpdate(aws, session);
     }
 
     public async Task<AwsAuthenticationStatus> GetStatusAsync(
@@ -154,28 +171,5 @@ public sealed partial class AwsAuthenticationService : IAwsAuthenticationService
         }
     }
 
-    // 認証 URL 以外（ドキュメント、任意のホスト、別スキーム）は自動で開かない。
-    internal static Uri? FindAuthorizationUri(string line)
-    {
-        foreach (Match match in UrlPattern().Matches(AnsiPattern().Replace(line, "")))
-        {
-            if (Uri.TryCreate(match.Value, UriKind.Absolute, out var uri)
-                && uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && uri.UserInfo.Length == 0
-                && SignInHostPattern().IsMatch(uri.Host)
-                && uri.AbsolutePath is "/authorize" or "/v1/authorize")
-                return uri;
-        }
-        return null;
-    }
-
     private static ErrorDetail Error(string code, string message) => new(FailurePhase.Credentials, code, message);
-
-    [GeneratedRegex(@"https://[^\s<>\""']+", RegexOptions.IgnoreCase)]
-    private static partial Regex UrlPattern();
-
-    [GeneratedRegex(@"\x1b\[[0-9;]*[a-zA-Z]")]
-    private static partial Regex AnsiPattern();
-
-    [GeneratedRegex(@"^(?:[a-z0-9-]+\.)?signin\.(?:aws\.amazon\.com|amazonaws\.com(?:\.cn)?|amazonaws-us-gov\.com)$", RegexOptions.IgnoreCase)]
-    private static partial Regex SignInHostPattern();
 }

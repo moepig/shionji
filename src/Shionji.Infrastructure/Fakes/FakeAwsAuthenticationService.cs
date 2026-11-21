@@ -4,7 +4,7 @@ using Shionji.Domain.ValueObjects;
 
 namespace Shionji.Infrastructure.Fakes;
 
-/// <summary>デモでは CLI・ブラウザ・実 AWS へアクセスしない。</summary>
+/// <summary>デモでは ブラウザ・実 AWS へアクセスしない。</summary>
 public sealed class FakeAwsAuthenticationService(FakeSsoState state) : IAwsAuthenticationService
 {
     public async Task<ErrorDetail?> LoginAsync(
@@ -13,7 +13,7 @@ public sealed class FakeAwsAuthenticationService(FakeSsoState state) : IAwsAuthe
         progress.Report(new(AwsLoginStage.WaitingForApproval));
         await Task.Delay(800, cancellationToken);
         state.MarkLoggedIn(aws.Profile.Value);
-        progress.Report(new(AwsLoginStage.ProcessExited, 0));
+        progress.Report(new(AwsLoginStage.ExchangingCode));
         return null;
     }
 

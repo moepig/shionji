@@ -24,6 +24,18 @@ public sealed class AwsClientFactory(string? endpointOverride = null, string? pr
         ? new CredentialProfileStoreChain(path)
         : new CredentialProfileStoreChain();
 
+    internal LoginProfileStore CreateLoginProfileStore()
+    {
+        var credentialsPath = profilesLocation ?? AWSConfigs.AWSProfilesLocation;
+        if (string.IsNullOrEmpty(credentialsPath))
+            credentialsPath = SharedCredentialsFile.DefaultFilePath;
+        var configPath = profilesLocation is null
+            ? Environment.GetEnvironmentVariable(SharedCredentialsFile.SharedConfigFileEnvVar) : null;
+        if (string.IsNullOrEmpty(configPath))
+            configPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(credentialsPath))!, "config");
+        return new(credentialsPath, configPath, _chain);
+    }
+
     /// <summary>SSO (IAM Identity Center) プロファイルかどうか。エラー文言の出し分けに使う。</summary>
     public bool IsSsoProfile(ProfileName profile) =>
         _chain.TryGetProfile(profile.Value, out var p) &&

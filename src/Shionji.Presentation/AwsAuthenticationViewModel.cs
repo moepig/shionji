@@ -139,8 +139,8 @@ public sealed partial class AwsAuthenticationViewModel(
         IsAuthenticated = false;
         ErrorText = null;
         StatusText = "ログイン中…";
-        DetailText = "aws login を起動しています…";
-        WriteLog(LogLevel.Information, context, "aws login を開始します");
+        DetailText = "AWS ログインを準備しています…";
+        WriteLog(LogLevel.Information, context, "AWS ログインを開始します");
         try
         {
             var progress = new LoginProgress(update =>
@@ -149,16 +149,14 @@ public sealed partial class AwsAuthenticationViewModel(
                 {
                     AwsLoginStage.OpeningBrowser => "認証用ブラウザを開いています…",
                     AwsLoginStage.WaitingForApproval => "ブラウザでの承認を待っています…",
-                    AwsLoginStage.ProcessExited when update.ExitCode is { } code => $"aws login が終了しました（終了コード: {code}）",
+                    AwsLoginStage.ExchangingCode => "一時資格情報を取得しています…",
                     _ => null,
                 };
                 if (message is null)
                     return;
 
                 // UI の更新待ち中にログインが終わっても、進行ログは欠落させない。
-                var level = update.Stage == AwsLoginStage.ProcessExited && update.ExitCode != 0
-                    ? LogLevel.Warning : LogLevel.Information;
-                WriteLog(level, context, message);
+                WriteLog(LogLevel.Information, context, message);
                 dispatcher.Post(() =>
                 {
                     if (revision == _revision && IsLoggingIn && !_stopping)
@@ -170,12 +168,12 @@ public sealed partial class AwsAuthenticationViewModel(
             {
                 if (revision == _revision)
                     ErrorText = error.Message;
-                // Message や例外には将来 CLI の出力が含まれうるため、ログには既知の分類だけを使う。
+                // Message や例外には認証情報が含まれうるため、ログには既知の分類だけを使う。
                 WriteLog(LogLevel.Error, context, FailureLabel(error.Code));
             }
             else
             {
-                WriteLog(LogLevel.Information, context, "aws login が完了しました。認証状態を確認します");
+                WriteLog(LogLevel.Information, context, "AWS ログインが完了しました。認証状態を確認します");
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -192,7 +190,7 @@ public sealed partial class AwsAuthenticationViewModel(
         {
             _loginCancellation = null;
             IsLoggingIn = false;
-            // 終了コードだけでは認証済みにしない。失敗・キャンセル時も実際の状態を再確認する。
+            // 失敗・キャンセル時も実際の状態を再確認する。
             _started = true;
             await RefreshAsync();
         }
@@ -238,13 +236,13 @@ public sealed partial class AwsAuthenticationViewModel(
 
     private static string FailureLabel(string code) => code switch
     {
-        "AwsCliNotFound" => "AWS CLI が見つかりません",
-        "AwsLoginUnsupported" => "AWS CLI が aws login に対応していません",
         "BrowserOpenFailed" => "認証用ブラウザの起動に失敗しました",
         "AwsLoginTimeout" => "ログインがタイムアウトしました",
-        "InteractiveInputRequired" => "プロファイルの変更確認が必要なためログインを中止しました",
+        "DifferentLoginSession" => "別のユーザーまたはロールが承認したためログインを中止しました",
+        "ApprovalDenied" => "ブラウザで承認されませんでした",
+        "CallbackFailed" => "ブラウザからの応答を受け取れませんでした",
         "IncompatibleProfile" => "プロファイルに別方式の資格情報が設定されています",
-        _ => "aws login の実行に失敗しました",
+        _ => "AWS ログインに失敗しました",
     };
 
     private sealed class LoginProgress(Action<AwsLoginProgress> report) : IProgress<AwsLoginProgress>

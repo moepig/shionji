@@ -55,7 +55,7 @@ public class AwsAuthenticationTests
     }
 
     [Test]
-    public async Task 終了コードが成功でも確認できなければ認証済みにはしない()
+    public async Task ログイン後にSTSで確認できなければ認証済みにはしない()
     {
         var ui = new UiHarness();
         ui.Authentication.Status = new(AwsAuthenticationState.CheckFailed, "通信エラー");
@@ -71,13 +71,13 @@ public class AwsAuthenticationTests
     {
         var ui = new UiHarness();
         ui.Authentication.LoginHandler = _ => Task.FromResult<ErrorDetail?>(
-            new(FailurePhase.Credentials, "AwsCliNotFound", "AWS CLI が見つかりません。"));
+            new(FailurePhase.Credentials, "BrowserOpenFailed", "認証用ブラウザの起動に失敗しました。"));
 
         await ui.Main.Authentication.LoginCommand.ExecuteAsync(null);
 
-        await Assert.That(ui.Main.Authentication.ErrorText).Contains("AWS CLI");
+        await Assert.That(ui.Main.Authentication.ErrorText).Contains("ブラウザ");
         await Assert.That(ui.Main.Authentication.LoginCommand.CanExecute(null)).IsTrue();
-        await Assert.That(ui.Main.Activities.Any(a => a.Message.Contains("AWS CLI"))).IsTrue();
+        await Assert.That(ui.Main.Activities.Any(a => a.Message.Contains("ブラウザ"))).IsTrue();
         await Assert.That(ui.Main.Authentication.IsAuthenticated).IsFalse();
     }
 
@@ -169,9 +169,9 @@ public class AwsAuthenticationTests
 
         var written = ui.App.Written.Select(log => log.Summary).ToArray();
         await Assert.That(written.Length).IsEqualTo(4);
-        await Assert.That(written[0]).Contains("aws login を開始");
+        await Assert.That(written[0]).Contains("AWS ログインを開始");
         await Assert.That(written[1]).Contains("承認を待っています");
-        await Assert.That(written[2]).Contains("aws login が完了");
+        await Assert.That(written[2]).Contains("AWS ログインが完了");
         await Assert.That(written[3]).Contains("認証状態: 一時認証済み");
         await Assert.That(ui.App.Activity.Recent.Select(log => log.Message).SequenceEqual(written)).IsTrue();
     }
@@ -193,7 +193,7 @@ public class AwsAuthenticationTests
     }
 
     [Test]
-    [Arguments("AwsCliNotFound")]
+    [Arguments("DifferentLoginSession")]
     [Arguments("BrowserOpenFailed")]
     [Arguments("AwsLoginTimeout")]
     [Arguments("DO_NOT_LOG_UNKNOWN_CODE")]

@@ -18,15 +18,15 @@ public enum AwsLoginStage
 {
     OpeningBrowser,
     WaitingForApproval,
-    ProcessExited,
+    ExchangingCode,
 }
 
-/// <summary>CLI の生出力・URL・資格情報を含めずに通知する進行状況。</summary>
-public sealed record AwsLoginProgress(AwsLoginStage Stage, int? ExitCode = null);
+/// <summary>認証 URL・資格情報を含めずに通知する進行状況。</summary>
+public sealed record AwsLoginProgress(AwsLoginStage Stage);
 
 public interface IAwsAuthenticationService
 {
-    /// <summary>ユーザー操作から aws login を実行し、ブラウザでの承認を待つ。</summary>
+    /// <summary>AWS のコンソール認証を開始し、ブラウザでの承認を待つ。</summary>
     Task<ErrorDetail?> LoginAsync(
         AwsContext aws, IProgress<AwsLoginProgress> progress, CancellationToken cancellationToken = default);
 
