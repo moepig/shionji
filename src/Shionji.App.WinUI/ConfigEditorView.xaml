@@ -9,205 +9,265 @@
         <local:NullToVisibilityConverter x:Key="NullToVis" />
         <local:EnumIndexConverter x:Key="EnumIndex" />
 
-        <Style x:Key="FormSectionStyle" TargetType="TextBlock"
-               BasedOn="{StaticResource BodyStrongTextBlockStyle}">
-            <Setter Property="Margin" Value="0,10,0,0" />
+        <Style x:Key="HintStyle" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
         </Style>
 
-        <!-- コマンド 1 件分の行 (表示名 / コマンド / 削除)。
-             表示名は短く、コマンドは長くなるため幅を分けている -->
         <DataTemplate x:Key="CommandEntryTemplate">
-            <Grid ColumnSpacing="6" Margin="0,0,0,4">
+            <Grid RowSpacing="8" ColumnSpacing="8" Margin="0,0,0,12">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="150" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBox PlaceholderText="表示名" Text="{Binding Label, Mode=TwoWay}" />
-                <TextBox Grid.Column="1" PlaceholderText="コマンド" FontFamily="Consolas"
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBox Header="表示名（任意）" Text="{Binding Label, Mode=TwoWay}" />
+                <Button Grid.Column="1" VerticalAlignment="Bottom" Style="{StaticResource SubtleButtonStyle}"
+                        AutomationProperties.Name="このコマンドを削除" ToolTipService.ToolTip="このコマンドを削除"
+                        Command="{Binding RemoveCommand}">
+                    <SymbolIcon Symbol="Delete" />
+                </Button>
+                <TextBox Grid.Row="1" Grid.ColumnSpan="2" Header="コマンド" FontFamily="Consolas"
                          Text="{Binding CommandLine, Mode=TwoWay}" />
-                <Button Grid.Column="2" Content="&#xE74D;" ToolTipService.ToolTip="このコマンドを削除"
-                        FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                        Background="Transparent" BorderThickness="0"
-                        Command="{Binding RemoveCommand}" />
             </Grid>
         </DataTemplate>
 
-        <!-- タグ条件 1 件分の行 (キー / 値 / 削除) -->
         <DataTemplate x:Key="TagEntryTemplate">
-            <Grid ColumnSpacing="6" Margin="0,0,0,4">
+            <Grid ColumnSpacing="8" Margin="0,0,0,8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBox PlaceholderText="キー" Text="{Binding Key, Mode=TwoWay}" />
-                <TextBlock Grid.Column="1" Text="=" VerticalAlignment="Center" />
-                <TextBox Grid.Column="2" PlaceholderText="値" Text="{Binding Value, Mode=TwoWay}" />
-                <Button Grid.Column="3" Content="&#xE74D;" ToolTipService.ToolTip="この条件を削除"
-                        FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                        Background="Transparent" BorderThickness="0"
-                        Command="{Binding RemoveCommand}" />
+                <TextBox Header="キー" Text="{Binding Key, Mode=TwoWay}" />
+                <TextBox Grid.Column="1" Header="値" Text="{Binding Value, Mode=TwoWay}" />
+                <Button Grid.Column="2" VerticalAlignment="Bottom" Style="{StaticResource SubtleButtonStyle}"
+                        AutomationProperties.Name="この条件を削除" ToolTipService.ToolTip="この条件を削除"
+                        Command="{Binding RemoveCommand}">
+                    <SymbolIcon Symbol="Delete" />
+                </Button>
             </Grid>
         </DataTemplate>
     </UserControl.Resources>
 
-    <Grid RowSpacing="12">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup>
+                <VisualState x:Name="WideForm">
+                    <VisualState.StateTriggers>
+                        <AdaptiveTrigger MinWindowWidth="520" />
+                    </VisualState.StateTriggers>
+                    <VisualState.Setters>
+                        <Setter Target="BasicRight.Width" Value="*" />
+                        <Setter Target="BasicFields.ColumnSpacing" Value="12" />
+                        <Setter Target="LocalPort.(Grid.Row)" Value="0" />
+                        <Setter Target="LocalPort.(Grid.Column)" Value="1" />
+                        <Setter Target="LocalPort.Margin" Value="0" />
+                        <Setter Target="Region.(Grid.Row)" Value="2" />
+                        <Setter Target="Region.(Grid.Column)" Value="1" />
+                        <Setter Target="DestinationRight.Width" Value="180" />
+                        <Setter Target="DestinationFields.ColumnSpacing" Value="12" />
+                        <Setter Target="DestinationPort.(Grid.Row)" Value="0" />
+                        <Setter Target="DestinationPort.(Grid.Column)" Value="1" />
+                        <Setter Target="DestinationPort.Margin" Value="0" />
+                    </VisualState.Setters>
+                </VisualState>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
 
-        <ScrollViewer>
-            <StackPanel Spacing="10" MaxWidth="520" HorizontalAlignment="Left" Padding="0,0,16,0">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="24" Padding="24,20" MaxWidth="840">
+                <StackPanel Spacing="8">
+                    <TextBlock Text="基本設定" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <Grid x:Name="BasicFields">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition x:Name="BasicRight" Width="0" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBox Header="設定名" PlaceholderText="例：開発用データベース"
+                                 Text="{Binding Name, Mode=TwoWay}" />
+                        <TextBox x:Name="LocalPort" Grid.Row="1" Margin="0,8,0,0" Header="ローカルポート"
+                                 PlaceholderText="空欄で自動割当" InputScope="Number"
+                                 Text="{Binding LocalPortText, Mode=TwoWay}" />
+                        <TextBox Grid.Row="2" Margin="0,8,0,0" Header="AWS プロファイル"
+                                 PlaceholderText="例：default" Text="{Binding Profile, Mode=TwoWay}" />
+                        <TextBox x:Name="Region" Grid.Row="3" Margin="0,8,0,0" Header="リージョン"
+                                 Text="{Binding Region, Mode=TwoWay}" />
+                    </Grid>
+                </StackPanel>
 
-                <TextBlock Text="基本" Style="{StaticResource FormSectionStyle}" />
-                <TextBox Header="設定名" Text="{Binding Name, Mode=TwoWay}" />
-                <TextBox Header="AWS プロファイル" Text="{Binding Profile, Mode=TwoWay}" />
-                <TextBox Header="リージョン" Text="{Binding Region, Mode=TwoWay}" />
-                <TextBox Header="ローカルポート (空 = 自動割当)"
-                         Text="{Binding LocalPortText, Mode=TwoWay}" />
+                <StackPanel Spacing="8">
+                    <TextBlock Text="転送先" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <Grid x:Name="DestinationFields">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition x:Name="DestinationRight" Width="0" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <ComboBox Header="転送先の種別" HorizontalAlignment="Stretch"
+                                  SelectedIndex="{Binding DestinationKind, Mode=TwoWay, Converter={StaticResource EnumIndex}, ConverterParameter=DestinationKind}">
+                            <ComboBoxItem Content="エンドポイント / IP 直接指定" />
+                            <ComboBoxItem Content="ElastiCache (検索)" />
+                            <ComboBoxItem Content="Aurora (検索)" />
+                            <ComboBoxItem Content="EC2 インスタンス (検索)" />
+                            <ComboBoxItem Content="ECS タスク (検索)" />
+                        </ComboBox>
+                        <TextBox x:Name="DestinationPort" Grid.Row="1" Margin="0,8,0,0" Header="転送先ポート"
+                                 PlaceholderText="{Binding DestinationPortHint}" InputScope="Number"
+                                 Text="{Binding DestPortText, Mode=TwoWay}" />
+                    </Grid>
+                    <TextBox Header="転送先ホスト" Text="{Binding DestHost, Mode=TwoWay}"
+                             Visibility="{Binding IsStaticDestination, Converter={StaticResource BoolToVis}}" />
 
-                <TextBlock Text="転送先" Style="{StaticResource FormSectionStyle}" />
-                <ComboBox Header="転送先の種別" MinWidth="240"
-                          SelectedIndex="{Binding DestinationKind, Mode=TwoWay, Converter={StaticResource EnumIndex}, ConverterParameter=DestinationKind}">
-                    <ComboBoxItem Content="エンドポイント / IP 直接指定" />
-                    <ComboBoxItem Content="ElastiCache (検索)" />
-                    <ComboBoxItem Content="Aurora (検索)" />
-                    <ComboBoxItem Content="EC2 インスタンス (検索)" />
-                    <ComboBoxItem Content="ECS タスク (検索)" />
-                </ComboBox>
+                    <StackPanel Spacing="10"
+                                Visibility="{Binding IsNamedQueryDestination, Converter={StaticResource BoolToVis}}">
+                        <TextBox Header="名前パターン" PlaceholderText="* と ? で検索" Text="{Binding DestNamePattern, Mode=TwoWay}" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="タグ条件（すべてに一致）" />
+                            <ItemsControl ItemsSource="{Binding DestTags}"
+                                          ItemTemplate="{StaticResource TagEntryTemplate}" />
+                            <Button Content="タグ条件を追加" Command="{Binding AddDestTagCommand}" />
+                        </StackPanel>
+                    </StackPanel>
 
-                <TextBox Header="転送先ホスト" Text="{Binding DestHost, Mode=TwoWay}"
-                         Visibility="{Binding IsStaticDestination, Converter={StaticResource BoolToVis}}" />
+                    <ComboBox Header="エンドポイント" HorizontalAlignment="Stretch"
+                              Visibility="{Binding IsCacheDestination, Converter={StaticResource BoolToVis}}"
+                              SelectedIndex="{Binding CacheRole, Mode=TwoWay, Converter={StaticResource EnumIndex}, ConverterParameter=CacheRole}">
+                        <ComboBoxItem Content="Primary" />
+                        <ComboBoxItem Content="Reader" />
+                        <ComboBoxItem Content="Configuration" />
+                    </ComboBox>
 
-                <StackPanel Spacing="10"
-                            Visibility="{Binding IsNamedQueryDestination, Converter={StaticResource BoolToVis}}">
-                    <TextBox Header="名前パターン (glob: * ?)" Text="{Binding DestNamePattern, Mode=TwoWay}" />
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="タグ条件 (並べた条件はすべて満たすもの)" />
-                        <ItemsControl ItemsSource="{Binding DestTags}"
-                                      ItemTemplate="{StaticResource TagEntryTemplate}" />
-                        <Button Content="＋ タグ条件を追加" Command="{Binding AddDestTagCommand}" />
+                    <ComboBox Header="エンドポイント" HorizontalAlignment="Stretch"
+                              Visibility="{Binding IsAuroraDestination, Converter={StaticResource BoolToVis}}"
+                              SelectedIndex="{Binding AuroraRole, Mode=TwoWay, Converter={StaticResource EnumIndex}, ConverterParameter=AuroraRole}">
+                        <ComboBoxItem Content="Writer" />
+                        <ComboBoxItem Content="Reader" />
+                    </ComboBox>
+
+                    <StackPanel Spacing="10"
+                                Visibility="{Binding IsEcsTaskDestination, Converter={StaticResource BoolToVis}}">
+                        <TextBox Header="クラスター" Text="{Binding DestCluster, Mode=TwoWay}" />
+                        <TextBox Header="サービス (任意)" Text="{Binding DestService, Mode=TwoWay}" />
+                        <TextBox Header="コンテナ (任意)" Text="{Binding DestContainer, Mode=TwoWay}" />
+                    </StackPanel>
+                    <CheckBox Content="複数一致時は先頭を採用"
+                              IsChecked="{Binding DestPickFirst, Mode=TwoWay}"
+                              Visibility="{Binding IsQueryDestination, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+
+                <StackPanel Spacing="8">
+                    <TextBlock Text="接続経路" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <ComboBox Header="接続方法" HorizontalAlignment="Stretch"
+                              SelectedIndex="{Binding GatewayKind, Mode=TwoWay, Converter={StaticResource EnumIndex}, ConverterParameter=GatewayKind}">
+                        <ComboBoxItem Content="直接接続（EC2・ECS 転送先のみ）" />
+                        <ComboBoxItem Content="EC2 踏み台 (インスタンス ID)" />
+                        <ComboBoxItem Content="EC2 踏み台 (検索)" />
+                        <ComboBoxItem Content="ECS 踏み台 (ECS Exec)" />
+                    </ComboBox>
+
+                    <TextBox Header="インスタンス ID" Text="{Binding GwInstanceId, Mode=TwoWay}"
+                             Visibility="{Binding IsEc2ByIdGateway, Converter={StaticResource BoolToVis}}" />
+
+                    <StackPanel Spacing="10"
+                                Visibility="{Binding IsEc2ByQueryGateway, Converter={StaticResource BoolToVis}}">
+                        <TextBox Header="名前パターン" PlaceholderText="* と ? で検索" Text="{Binding GwNamePattern, Mode=TwoWay}" />
+                        <StackPanel Spacing="4">
+                            <TextBlock Text="タグ条件（すべてに一致）" />
+                            <ItemsControl ItemsSource="{Binding GwTags}"
+                                          ItemTemplate="{StaticResource TagEntryTemplate}" />
+                            <Button Content="タグ条件を追加" Command="{Binding AddGwTagCommand}" />
+                        </StackPanel>
+                        <CheckBox Content="複数一致時は先頭を採用" IsChecked="{Binding GwPickFirst, Mode=TwoWay}" />
+                    </StackPanel>
+
+                    <StackPanel Spacing="10"
+                                Visibility="{Binding IsEcsGateway, Converter={StaticResource BoolToVis}}">
+                        <TextBox Header="クラスター" Text="{Binding GwCluster, Mode=TwoWay}" />
+                        <TextBox Header="サービス" Text="{Binding GwService, Mode=TwoWay}" />
+                        <TextBox Header="コンテナ (任意)" Text="{Binding GwContainer, Mode=TwoWay}" />
                     </StackPanel>
                 </StackPanel>
 
-                <ComboBox Header="エンドポイント" MinWidth="240"
-                          Visibility="{Binding IsCacheDestination, Converter={StaticResource BoolToVis}}"
-                          SelectedIndex="{Binding CacheRole, Mode=TwoWay, Converter={StaticResource EnumIndex}, ConverterParameter=CacheRole}">
-                    <ComboBoxItem Content="Primary" />
-                    <ComboBoxItem Content="Reader" />
-                    <ComboBoxItem Content="Configuration" />
-                </ComboBox>
-
-                <ComboBox Header="エンドポイント" MinWidth="240"
-                          Visibility="{Binding IsAuroraDestination, Converter={StaticResource BoolToVis}}"
-                          SelectedIndex="{Binding AuroraRole, Mode=TwoWay, Converter={StaticResource EnumIndex}, ConverterParameter=AuroraRole}">
-                    <ComboBoxItem Content="Writer" />
-                    <ComboBoxItem Content="Reader" />
-                </ComboBox>
-
-                <StackPanel Spacing="10"
-                            Visibility="{Binding IsEcsTaskDestination, Converter={StaticResource BoolToVis}}">
-                    <TextBox Header="クラスター" Text="{Binding DestCluster, Mode=TwoWay}" />
-                    <TextBox Header="サービス (任意)" Text="{Binding DestService, Mode=TwoWay}" />
-                    <TextBox Header="コンテナ (任意)" Text="{Binding DestContainer, Mode=TwoWay}" />
-                </StackPanel>
-
-                <TextBox Header="転送先ポート (ElastiCache / Aurora は空で既定ポート)"
-                         Text="{Binding DestPortText, Mode=TwoWay}" />
-
-                <CheckBox Content="複数一致時は先頭を採用"
-                          IsChecked="{Binding DestPickFirst, Mode=TwoWay}"
-                          Visibility="{Binding IsQueryDestination, Converter={StaticResource BoolToVis}}" />
-
-                <StackPanel Spacing="6"
-                            Visibility="{Binding CanUseRdsIamAuthentication, Converter={StaticResource BoolToVis}}">
-                    <TextBlock Text="RDS IAM 認証" Style="{StaticResource FormSectionStyle}" />
-                    <TextBox Header="DB ユーザー名 (空 = IAM 認証を使用しない)"
-                             Text="{Binding RdsIamUserName, Mode=TwoWay}" />
-                    <TextBlock Text="Aurora / RDS 用。パスワードは保存せず、接続中に必要な都度トークンを生成します。直接指定では実際の RDS エンドポイントを入力してください。"
-                               TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
-                </StackPanel>
-
-                <TextBlock Text="経路 (踏み台)" Style="{StaticResource FormSectionStyle}" />
-                <ComboBox Header="経路の種別" MinWidth="240"
-                          SelectedIndex="{Binding GatewayKind, Mode=TwoWay, Converter={StaticResource EnumIndex}, ConverterParameter=GatewayKind}">
-                    <ComboBoxItem Content="直接 (転送先に SSM セッション)" />
-                    <ComboBoxItem Content="EC2 踏み台 (インスタンス ID)" />
-                    <ComboBoxItem Content="EC2 踏み台 (検索)" />
-                    <ComboBoxItem Content="ECS 踏み台 (ECS Exec)" />
-                </ComboBox>
-
-                <TextBox Header="インスタンス ID" Text="{Binding GwInstanceId, Mode=TwoWay}"
-                         Visibility="{Binding IsEc2ByIdGateway, Converter={StaticResource BoolToVis}}" />
-
-                <StackPanel Spacing="10"
-                            Visibility="{Binding IsEc2ByQueryGateway, Converter={StaticResource BoolToVis}}">
-                    <TextBox Header="名前パターン" Text="{Binding GwNamePattern, Mode=TwoWay}" />
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="タグ条件 (並べた条件はすべて満たすもの)" />
-                        <ItemsControl ItemsSource="{Binding GwTags}"
-                                      ItemTemplate="{StaticResource TagEntryTemplate}" />
-                        <Button Content="＋ タグ条件を追加" Command="{Binding AddGwTagCommand}" />
-                    </StackPanel>
-                    <CheckBox Content="複数一致時は先頭を採用" IsChecked="{Binding GwPickFirst, Mode=TwoWay}" />
-                </StackPanel>
-
-                <StackPanel Spacing="10"
-                            Visibility="{Binding IsEcsGateway, Converter={StaticResource BoolToVis}}">
-                    <TextBox Header="クラスター" Text="{Binding GwCluster, Mode=TwoWay}" />
-                    <TextBox Header="サービス" Text="{Binding GwService, Mode=TwoWay}" />
-                    <TextBox Header="コンテナ (任意)" Text="{Binding GwContainer, Mode=TwoWay}" />
-                </StackPanel>
-
-                <!-- 保存する前に、入力した条件で実際に探せるか確かめられる -->
-                <StackPanel Spacing="8"
-                            Visibility="{Binding CanTestSearch, Converter={StaticResource BoolToVis}}">
-                    <TextBlock Text="検索の確認" Style="{StaticResource FormSectionStyle}" />
+                <StackPanel Spacing="8" Visibility="{Binding CanTestSearch, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="転送先・接続経路の検索条件" Style="{StaticResource SubtitleTextBlockStyle}"
+                               TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Content="この条件で検索してみる" Command="{Binding TestSearchCommand}" />
+                        <Button Content="検索条件をテスト" Command="{Binding TestSearchCommand}" />
                         <ProgressRing IsActive="{Binding IsTestingSearch}" Width="18" Height="18"
                                       VerticalAlignment="Center" />
                     </StackPanel>
-                    <!-- 失敗したときだけ赤い方を重ねる (テーマ既定の文字色を失わないため) -->
-                    <Grid>
+                    <Grid Visibility="{Binding SearchTestResult, Converter={StaticResource NullToVis}}">
                         <TextBlock Text="{Binding SearchTestResult}" TextWrapping="Wrap"
                                    IsTextSelectionEnabled="True"
-                                   Visibility="{Binding SearchTestResult, Converter={StaticResource NullToVis}}" />
+                                   Visibility="{Binding SearchTestFailed, Converter={StaticResource BoolToVis}, ConverterParameter=Invert}" />
                         <TextBlock Text="{Binding SearchTestResult}" TextWrapping="Wrap"
-                                   IsTextSelectionEnabled="True" Foreground="IndianRed"
+                                   IsTextSelectionEnabled="True" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                                    Visibility="{Binding SearchTestFailed, Converter={StaticResource BoolToVis}}" />
                     </Grid>
                     <ItemsControl ItemsSource="{Binding SearchTestCandidates}" Margin="12,0,0,0" />
                 </StackPanel>
 
-                <TextBlock Text="オプション" Style="{StaticResource FormSectionStyle}" />
-                <CheckBox Content="予期せぬ切断時に自動再接続する" IsChecked="{Binding AutoReconnect, Mode=TwoWay}" />
-                <CheckBox Content="アプリ起動時に自動接続する" IsChecked="{Binding ConnectOnLaunch, Mode=TwoWay}" />
-
-                <TextBlock Text="コマンド" Style="{StaticResource FormSectionStyle}" />
-                <StackPanel Spacing="4">
-                    <TextBlock Text="接続中に、詳細ペインのボタンから実行できる" />
-                    <ItemsControl ItemsSource="{Binding Commands}"
-                                  ItemTemplate="{StaticResource CommandEntryTemplate}" />
-                    <Button Content="＋ コマンドを追加" Command="{Binding AddCommandCommand}" />
-                    <TextBlock Text="{Binding CommandPlaceholderHint}" TextWrapping="Wrap"
-                               Style="{StaticResource CaptionTextBlockStyle}"
-                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <StackPanel Spacing="8">
+                    <TextBlock Text="詳細設定" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <StackPanel Spacing="4">
+                        <Expander Header="RDS IAM 認証" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                  Visibility="{Binding CanUseRdsIamAuthentication, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Spacing="8">
+                                <TextBox Header="DB ユーザー名"
+                                         PlaceholderText="空欄で IAM 認証を無効化" Text="{Binding RdsIamUserName, Mode=TwoWay}" />
+                                <TextBlock Text="Aurora / RDS 用。パスワードは保存せず、接続中に必要な都度トークンを生成します。直接指定では実際の RDS エンドポイントを入力してください。"
+                                           Style="{StaticResource HintStyle}" />
+                            </StackPanel>
+                        </Expander>
+                        <Expander Header="自動接続・再接続" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                            <StackPanel>
+                                <CheckBox Content="予期せぬ切断時に自動再接続する" IsChecked="{Binding AutoReconnect, Mode=TwoWay}" />
+                                <CheckBox Content="アプリ起動時に自動接続する" IsChecked="{Binding ConnectOnLaunch, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Expander>
+                        <Expander Header="外部コマンド" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="接続中に詳細画面から実行するコマンドを登録できます。" Style="{StaticResource HintStyle}" />
+                                <ItemsControl ItemsSource="{Binding Commands}"
+                                              ItemTemplate="{StaticResource CommandEntryTemplate}" />
+                                <Button Content="コマンドを追加" Command="{Binding AddCommandCommand}" />
+                                <TextBlock Text="{Binding CommandPlaceholderHint}" Style="{StaticResource HintStyle}" />
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>
 
-        <StackPanel Grid.Row="1" Spacing="8">
-            <TextBlock Text="{Binding ValidationError}" TextWrapping="Wrap" Foreground="IndianRed"
-                       Visibility="{Binding ValidationError, Converter={StaticResource NullToVis}}" />
-            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                <Button Content="保存" Style="{StaticResource AccentButtonStyle}"
-                        Command="{Binding SaveCommand}" />
-                <Button Content="キャンセル" Command="{Binding CancelCommand}" />
+        <Border Grid.Row="1" Padding="24,12" BorderThickness="0,1,0,0"
+                BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+                Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}">
+            <StackPanel Spacing="8">
+                <InfoBar IsOpen="True" IsClosable="False" Severity="Error" Message="{Binding ValidationError}"
+                         Visibility="{Binding ValidationError, Converter={StaticResource NullToVis}}" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <Button Content="保存" MinWidth="88" Style="{StaticResource AccentButtonStyle}"
+                            Command="{Binding SaveCommand}" />
+                    <Button Content="キャンセル" MinWidth="88" Command="{Binding CancelCommand}" />
+                </StackPanel>
             </StackPanel>
-        </StackPanel>
+        </Border>
     </Grid>
 </UserControl>

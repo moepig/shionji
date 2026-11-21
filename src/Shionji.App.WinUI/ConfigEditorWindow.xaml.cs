@@ -14,7 +14,7 @@ public sealed partial class ConfigEditorWindow : Window
         EditorView.DataContext = editor;
 
         this.ApplyAppIcon();
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(620, 900));
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(700, 720));
         themeHost.Register(this);
 
         // 保存 / キャンセルでウィンドウを閉じる

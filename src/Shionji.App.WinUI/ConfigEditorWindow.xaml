@@ -6,6 +6,6 @@
 
     <!-- Window 自体の背景はテーマ指定に追従しないため、根に明示する -->
     <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
-        <local:ConfigEditorView x:Name="EditorView" Margin="16" />
+        <local:ConfigEditorView x:Name="EditorView" />
     </Grid>
 </Window>

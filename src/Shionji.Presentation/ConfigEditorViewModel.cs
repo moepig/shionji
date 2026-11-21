@@ -62,6 +62,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsQueryDestination))]
     [NotifyPropertyChangedFor(nameof(IsNamedQueryDestination))]
     [NotifyPropertyChangedFor(nameof(IsCacheDestination))]
+    [NotifyPropertyChangedFor(nameof(DestinationPortHint))]
     [NotifyPropertyChangedFor(nameof(IsAuroraDestination))]
     [NotifyPropertyChangedFor(nameof(CanUseRdsIamAuthentication))]
     [NotifyPropertyChangedFor(nameof(IsEcsTaskDestination))]
@@ -74,6 +75,9 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
     public bool IsNamedQueryDestination => DestinationKind
         is DestinationKind.ElastiCache or DestinationKind.Aurora or DestinationKind.Ec2;
     public bool IsCacheDestination => DestinationKind == DestinationKind.ElastiCache;
+    public string DestinationPortHint => IsCacheDestination || IsAuroraDestination
+        ? "空欄で既定ポート"
+        : "1～65535";
     public bool IsAuroraDestination => DestinationKind == DestinationKind.Aurora;
     public bool IsEcsTaskDestination => DestinationKind == DestinationKind.EcsTask;
 
@@ -288,7 +292,7 @@ public sealed partial class ConfigEditorViewModel : ObservableObject
             : resource.DisplayName;
 
     public static ConfigEditorViewModel ForNew(MainViewModel owner) =>
-        new(owner, ConfigId.New(), isNew: true);
+        new(owner, ConfigId.New(), isNew: true) { GatewayKind = GatewayKind.Ec2ById };
 
     public static ConfigEditorViewModel ForExisting(MainViewModel owner, ForwardingConfig config) =>
         FromConfig(owner, config, config.Id, isNew: false);
