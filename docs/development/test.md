@@ -7,7 +7,7 @@
 全テストを実行するコマンドは次のとおりである。
 
 ```bash
-dotnet test Shionji.slnx
+dotnet test --solution Shionji.slnx
 ```
 
 特定のプロジェクトだけを実行する場合はプロジェクトを指定する。

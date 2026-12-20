@@ -6,6 +6,33 @@ namespace Shionji.Application.Tests;
 public class ResolutionServiceTests
 {
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task 更新を取り消すと直前の結果と更新日時を保って検索終了を通知する(bool cached)
+    {
+        var harness = new Harness();
+        var config = TestData.QueryConfig();
+        if (cached)
+            await harness.Resolution.RefreshAsync(config);
+        var previous = harness.Resolution.GetView(config.Id);
+        var states = new List<bool>();
+        harness.Resolution.ViewChanged += (_, id) => states.Add(harness.Resolution.GetView(id)?.IsResolving == true);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Catalog.Gate = () => gate.Task;
+
+        var refresh = harness.Resolution.RefreshAsync(config);
+        gate.SetCanceled();
+        await Assert.That(() => refresh).Throws<TaskCanceledException>();
+
+        var view = harness.Resolution.GetView(config.Id);
+        await Assert.That(view?.IsResolving == true).IsFalse();
+        await Assert.That(view?.Destination).IsEqualTo(previous?.Destination);
+        await Assert.That(view?.Gateway).IsEqualTo(previous?.Gateway);
+        await Assert.That(view?.RefreshedAt).IsEqualTo(previous?.RefreshedAt);
+        await Assert.That(states.SequenceEqual([true, false])).IsTrue();
+    }
+
+    [Test]
     public async Task 直接指定と固定踏み台の設定には解決対象がない()
     {
         var harness = new Harness();
@@ -58,25 +85,35 @@ public class ResolutionServiceTests
     }
 
     [Test]
-    public async Task 更新中に届いた新しい結果を古い更新結果で上書きしない()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task 新しい結果の反映後に古い更新が完了しても上書きも再通知もしない(bool cancel)
     {
         var harness = new Harness();
         var config = TestData.QueryConfig();
         var fresh = new ResolutionOutcome.Resolved(TestData.Resource("fresh"));
-        var callCount = 0;
-        harness.Catalog.Handler = (aws, query) =>
-        {
-            // 手動更新の解決中に、接続開始などによる新しい Publish が割り込む状況を再現
-            if (Interlocked.Increment(ref callCount) == 1)
-                harness.Resolution.Publish(config, fresh, fresh);
-            return new ResolutionOutcome.Resolved(TestData.Resource("stale"));
-        };
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Catalog.Gate = () => gate.Task;
+        var refresh = harness.Resolution.RefreshAsync(config);
+        harness.Resolution.Publish(config, fresh, fresh);
+        var notified = false;
+        harness.Resolution.ViewChanged += (_, _) => notified = true;
 
-        await harness.Resolution.RefreshAsync(config);
+        if (cancel)
+        {
+            gate.SetCanceled();
+            await Assert.That(() => refresh).Throws<TaskCanceledException>();
+        }
+        else
+        {
+            gate.SetResult();
+            await refresh;
+        }
 
         var view = harness.Resolution.GetView(config.Id)!;
-        var resolved = (ResolutionOutcome.Resolved)view.Destination!;
-        await Assert.That(resolved.Resource.DisplayName).IsEqualTo("fresh");
+        await Assert.That(view.Destination).IsEqualTo(fresh);
+        await Assert.That(view.Gateway).IsEqualTo(fresh);
+        await Assert.That(notified).IsFalse();
     }
 
     [Test]

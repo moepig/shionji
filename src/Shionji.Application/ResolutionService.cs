@@ -73,8 +73,26 @@ public sealed class ResolutionService(
                 catalog, config.Aws, gatewayQuery, FailurePhase.ResolveGateway, cancellationToken);
         }
 
-        var destination = destinationTask is null ? null : await destinationTask;
-        var gateway = gatewayTask is null ? null : await gatewayTask;
+        ResolutionOutcome? destination;
+        ResolutionOutcome? gateway;
+        try
+        {
+            destination = destinationTask is null ? null : await destinationTask;
+            gateway = gatewayTask is null ? null : await gatewayTask;
+        }
+        catch (OperationCanceledException)
+        {
+            lock (_sync)
+            {
+                if (!_entries.TryGetValue(config.Id, out var entry) || entry.Version != myVersion)
+                    throw;
+
+                _entries[config.Id] = entry with { View = entry.View with { IsResolving = false } };
+            }
+
+            ViewChanged?.Invoke(this, config.Id);
+            throw;
+        }
 
         lock (_sync)
         {
