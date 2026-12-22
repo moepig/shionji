@@ -40,6 +40,7 @@ Session Manager 接続先およびフォワーディング対象はエンドポ�
 
 - [ビルド](docs/development/build.md)
 - [テスト](docs/development/test.md)
+- [CI とリリースワークフロー](docs/ci/README.md)
 - [リリース](docs/development/release.md)
 
 ### 設計

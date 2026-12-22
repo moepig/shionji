@@ -18,59 +18,25 @@
 
 ## リリースワークフロー
 
-配布物の生成と GitHub Release への公開は GitHub Actions で行う。ワークフローの構成を、以下にまとめる。
+[GitHub Actions の構成](../ci/README.md) に、外部からの起動方法、PR の検査、Windows でのパッケージ作成と公開ジョブの関係を示す。
 
-| 要素 | 内容 |
+[Release](../../.github/workflows/release.yml) の起動方法に応じて、配布する版が決まる。
+
+| 起動方法 | 採番と公開 |
 | --- | --- |
-| 契機 | `v` で始まるタグの push |
-| 実行環境 | `windows-2025`。SDK の版は `global.json` に従う |
-| 処理 | バージョンの照合、`dotnet test` による全テスト、`dotnet publish`、zip 圧縮、Release の作成 |
-| 成果物 | `shionji-<バージョン>-win-x64.zip` を Release に添付する。あわせて 14 日間 Actions のアーティファクトにも残す |
+| main で check | 週次判定の結果と候補版を表示する。公開しない |
+| main で weekly | 配布に影響する互換性のある依存更新があれば、前回の安定版から patch を上げる |
+| main で patch、minor、major | 開発者が指定した桁を上げ、下位の桁を 0 にする |
+| 新しいバージョンタグの push | タグが示す版を使う。初版やプレリリースを公開するときに使う |
 
-バージョンの照合は、タグから `v` を除いた文字列と `src/Shionji.App.WinUI/Shionji.App.WinUI.csproj` の `Version` を突き合わせる。食い違う場合と `Version` が無い場合はここで停止し、テスト以降を実行しない。
+[パッケージ作成処理](../../.github/release/package.ps1) は、確定した版から先頭の v を除き、dotnet publish の Version プロパティに指定する。プロジェクトファイルの Version を事前に書き換える必要はない。出力した Shionji.exe の ProductVersion からビルドメタデータを除いた値が指定した版に一致しなければ、ZIP の作成前に失敗する。
 
-バージョンにハイフンを含む場合 (`1.2.0-rc.1` など) はプレリリースとして作成し、latest として扱わない。
+## 手動で公開する手順
 
-Release の本文はタグ間のコミットから自動生成する。
+1. [デモモードで UI の主要経路](build.md#アプリの実行) と [実 AWS でのスモークテスト](test.md#実-aws-でのスモークテスト) を確認する。
+2. Actions の Release で main と check を選び、前回の安定版からの変更と対象 SHA を確認する。
+3. 安定版の採番方法を指定する場合は、個人アカウントで main と patch、minor、major のいずれかを選ぶ。初版や指定版の場合は、main の履歴にあるテスト済みコミットに v1.2.0 や v1.2.0-rc.1 の形式で新規タグを付けて push する。
+4. GitHub Release 本文のソース SHA とタグの参照先を照合する。プレリリースのタグは GitHub Releases でもプレリリースとして扱う。
+5. GitHub Release に添付された ZIP の SHA-256 を checksums.txt と照合する。v1.2.0 の場合、ファイル名は shionji-1.2.0-win-x64.zip になる。ZIP をリポジトリの外へ展開し、Shionji.exe が起動することを確認する。ビルド出力のフォルダでは同梱漏れがあっても周囲のファイルで補われる場合がある。
 
-ジョブの定義は、[`.github/workflows/release.yml`](../../.github/workflows/release.yml) を参照。
-
-## 手順
-
-1. 作業ツリーが `main` の最新で、未コミットの変更が無いことを確認する。
-
-2. デモモードで UI の主要経路を確認する。手順は [ビルド](build.md#アプリの実行) を参照。
-
-3. 実 AWS でのスモークテストを行う。項目は [テスト](test.md#実-aws-でのスモークテスト) を参照。
-
-4. バージョンを決めて `src/Shionji.App.WinUI/Shionji.App.WinUI.csproj` に記録し、コミットする。
-
-   ```xml
-   <Version>1.2.0</Version>
-   ```
-
-   この値は実行ファイルのバージョン情報になり、起動時のログ 1 行目にも出る。版を上げずにリリースすると、報告されたログからどのビルドかを判別できなくなる。
-
-5. バージョンのコミットにタグを打ち、push する。
-
-   ```bash
-   git tag v1.2.0
-   ```
-
-   ```bash
-   git push origin main v1.2.0
-   ```
-
-6. ワークフローの完了と、Release に zip が添付されていることを確認する。
-
-7. 添付された zip を展開し、`Shionji.exe` がリポジトリの外から起動することを確認する。ビルド出力のフォルダでは同梱漏れがあっても周囲のファイルで補われるため、別のフォルダへ展開してから確認する。
-
-## 未整備の項目
-
-以下は現時点で仕組みが無く、リリースのたびに手で行うか、行っていない。
-
-| 項目 | 現状 |
-| --- | --- |
-| 継続的インテグレーション | ビルドとテストを回すのはリリースワークフローのみ。PR と push では何も実行しない |
-| コード署名 | 実行ファイルに署名していない。実行環境で SmartScreen の警告が出る |
-| 変更履歴 | `CHANGELOG` を持っていない。Release の本文はコミットログから自動生成している |
+実行ファイルにはコード署名を付けていないため、実行環境によっては SmartScreen の警告が表示される。変更履歴は GitHub Release の本文に自動生成する。
