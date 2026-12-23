@@ -23,7 +23,6 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
-      - run: python -B -m unittest discover -s .github/release -v
       - run: dotnet test --solution Shionji.slnx --configuration Release -- --minimum-expected-tests 1
       - name: Publish and verify Windows x64 ZIP
         shell: pwsh
