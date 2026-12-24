@@ -28,9 +28,7 @@ Windows 2025 ランナーに [global.json](../../global.json) で指定した .N
 
 ## リポジトリ内での公開
 
-Release は次の 2 つのワークフローを workflow_call で呼び出す。
-
-1. [release-plan.yml](../../.github/workflows/release-plan.yml) が Ubuntu 上で履歴を調べる。[配布への影響の判定](../../.github/release/impact.py) は global.json の SDK と src 配下のプロジェクトの PackageReference を比較する。対応環境やビルド設定の変更は manual、配布に影響しない変更は skipped になる。
+1. [release.yml](../../.github/workflows/release.yml) の plan ジョブが起動条件を検証し、 Ubuntu 上で履歴を調べる。[配布への影響の判定](../../.github/release/impact.py) は global.json の SDK と src 配下のプロジェクトの PackageReference を比較する。対応環境やビルド設定の変更は manual、配布に影響しない変更は skipped になる。
 2. 判定が candidate で mode が check 以外の場合、[release-publish.yml](../../.github/workflows/release-publish.yml) が version を指定して CI を呼び出す。Ubuntu 上の公開ジョブは同じ実行の ZIP とチェックサムを取得し、[配布物を再検証](../../.github/release/assets.py) する。タグと GitHub Release を作成する contents の書き込み権限は公開ジョブで使う。
 
 個人アカウントからの採番指定、タグの push、配布後の起動確認は [リリース手順](../development/release.md) を参照する。

@@ -1,15 +1,7 @@
-"""Check the complete asset set before creating a tag and again after transfer."""
+"""Verify the Windows package and its checksum before publication."""
 
 import hashlib
-import tarfile
 import zipfile
-from pathlib import Path
-
-BINARY = "Shionji"
-
-
-def expected(version):
-    return {f"shionji-{version}-win-x64.zip"}
 
 
 def sha256(path):
@@ -18,26 +10,12 @@ def sha256(path):
 
 
 def verify(directory, version):
-    names = expected(version.removeprefix("v"))
+    package = directory / f"shionji-{version.removeprefix('v')}-win-x64.zip"
     manifest = directory / "checksums.txt"
-    hashes = {}
-    for line in manifest.read_text().splitlines():
-        digest, name = line.split("  ")
-        if name not in names or name in hashes:
-            raise ValueError("Unexpected or duplicate asset")
-        path = directory / name
-        if not path.is_file() or not path.stat().st_size or sha256(path) != "sha256:" + digest:
-            raise ValueError("Asset checksum mismatch: " + name)
-        if name.endswith(".zip"):
-            with zipfile.ZipFile(path) as archive:
-                if archive.testzip() or BINARY + ".exe" not in archive.namelist():
-                    raise ValueError("Invalid ZIP file")
-        elif name.endswith(".tar.gz"):
-            with tarfile.open(path) as archive:
-                if not archive.getmember(BINARY).size:
-                    raise ValueError("Empty archive binary")
-        hashes[name] = "sha256:" + digest
-    if hashes.keys() != names:
-        raise ValueError("Missing release assets")
-    hashes[manifest.name] = sha256(manifest)
-    return hashes
+    digest = sha256(package)
+    if manifest.read_text().splitlines() != [f"{digest.removeprefix('sha256:')}  {package.name}"]:
+        raise ValueError("Unexpected Windows package or checksum")
+    with zipfile.ZipFile(package) as archive:
+        if archive.testzip() or "Shionji.exe" not in archive.namelist():
+            raise ValueError("Invalid ZIP file")
+    return {package.name: digest, manifest.name: sha256(manifest)}
