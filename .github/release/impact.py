@@ -7,11 +7,11 @@ from xml.etree import ElementTree
 
 
 def test_file(path):
-    return path.startswith("tests/")
+    return path.startswith("tests/") and not path.endswith(".csproj")
 
 
 def dependency_file(path):
-    return path == "global.json" or (path.startswith("src/") and path.endswith(".csproj"))
+    return path == "global.json" or (path.startswith(("src/", "tests/")) and path.endswith(".csproj"))
 
 
 def read(sha, path):
@@ -54,5 +54,5 @@ def compare(base, sha, files):
                     return "manual", "Incompatible SDK or package change"
                 updated = True
     if updated:
-        return "candidate", "Windows application dependencies changed"
-    return "skipped", "No distribution dependency changes"
+        return "candidate", "Compatible SDK or NuGet update"
+    return "skipped", "Dependency versions unchanged"

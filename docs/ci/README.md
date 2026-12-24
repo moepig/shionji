@@ -28,7 +28,7 @@ Windows 2025 ランナーに [global.json](../../global.json) で指定した .N
 
 ## リポジトリ内での公開
 
-1. [release.yml](../../.github/workflows/release.yml) の plan ジョブが起動条件を検証し、 Ubuntu 上で履歴を調べる。[配布への影響の判定](../../.github/release/impact.py) は global.json の SDK と src 配下のプロジェクトの PackageReference を比較する。対応環境やビルド設定の変更は manual、配布に影響しない変更は skipped になる。
-2. 判定が candidate で mode が check 以外の場合、[release-publish.yml](../../.github/workflows/release-publish.yml) が version を指定して CI を呼び出す。Ubuntu 上の公開ジョブは同じ実行の ZIP とチェックサムを取得し、[配布物を再検証](../../.github/release/assets.py) する。タグと GitHub Release を作成する contents の書き込み権限は公開ジョブで使う。
+1. [release.yml](../../.github/workflows/release.yml) の plan ジョブが起動条件を検証し、Ubuntu 上で履歴を調べる。[依存更新の判定](../../.github/release/impact.py) では global.json の SDK と src、tests 配下のプロジェクトの PackageReference を比較する。テスト用の依存更新も候補になる。テストコードだけの変更は skipped、対応環境やビルド設定の変更、互換性を確認できない更新は manual になる。
+2. 判定が candidate で mode が check 以外の場合、[release-publish.yml](../../.github/workflows/release-publish.yml) が version を指定して CI を呼び出す。Ubuntu 上の公開ジョブは同じ実行の ZIP とチェックサムを取得し、[配布物を再検証](../../.github/release/publish.py) する。タグと GitHub Release を作成する contents の書き込み権限は公開ジョブで使う。タグ作成後に失敗した場合は、対象 SHA、下書き、ZIP のチェックサムを照合し、不足分だけを手動で復旧する。
 
 個人アカウントからの採番指定、タグの push、配布後の起動確認は [リリース手順](../development/release.md) を参照する。
