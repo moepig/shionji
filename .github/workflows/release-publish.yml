@@ -3,67 +3,44 @@ name: Release publish
 on:
   workflow_call:
     inputs:
-      mode:
-        type: string
-        required: true
-      tag:
-        type: string
-        required: true
-      sha:
-        type: string
-        required: true
-      previous:
-        type: string
-        required: true
       version:
         type: string
         required: true
-    outputs:
-      decision:
-        value: ${{ jobs.publish.outputs.decision }}
-      reason:
-        value: ${{ jobs.publish.outputs.reason }}
-      url:
-        value: ${{ jobs.publish.outputs.url }}
-
-permissions: {}
-
-env:
-  MODE: ${{ inputs.mode }}
-  TAG: ${{ inputs.tag }}
-  SHA: ${{ inputs.sha }}
-  PREVIOUS: ${{ inputs.previous }}
-  VERSION: ${{ inputs.version }}
+      latest:
+        type: boolean
+        required: true
 
 jobs:
-  test:
-    permissions:
-      contents: read
-    uses: ./.github/workflows/test.yml
-    with:
-      version: ${{ inputs.version }}
-
   publish:
-    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: read
-    outputs:
-      decision: ${{ steps.publish.outputs.decision }}
-      reason: ${{ steps.publish.outputs.reason }}
-      url: ${{ steps.publish.outputs.url }}
+    env:
+      VERSION: ${{ inputs.version }}
+      RELEASE_LATEST: ${{ inputs.latest }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          ref: ${{ inputs.sha }}
-          fetch-depth: 0
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: distribution-${{ github.run_id }}
           path: distribution/
-      - id: publish
+      - name: Verify Windows package
+        working-directory: distribution
+        shell: bash
+        run: |
+          sha256sum "shionji-${VERSION#v}-win-x64.zip" > "$RUNNER_TEMP/expected.txt"
+          sed 's/\r$//' checksums.txt | diff -u "$RUNNER_TEMP/expected.txt" -
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 -B .github/release/publish.py
+          GH_REPO: ${{ github.repository }}
+          PRERELEASE: ${{ contains(inputs.version, '-') }}
+        shell: bash
+        run: |
+          [[ "$(gh api "repos/$GH_REPO/commits/refs/tags/$VERSION" --jq .sha)" == "$GITHUB_SHA" ]]
+          gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" |
+            jq -e 'all(.[][]; .tag_name != env.VERSION and (.draft | not))'
+          gh release create "$VERSION" --verify-tag --target "$GITHUB_SHA" \
+            --generate-notes --notes "Source commit: $GITHUB_SHA" \
+            --prerelease="$PRERELEASE" --latest="$RELEASE_LATEST" \
+            "distribution/shionji-${VERSION#v}-win-x64.zip" distribution/checksums.txt
