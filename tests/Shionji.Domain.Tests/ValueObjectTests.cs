@@ -132,3 +132,33 @@ public class SsmTargetIdTests
         await Assert.That(target.Value).IsEqualTo("ecs:prod_task123_runtime456");
     }
 }
+
+public class GeneratedConnectionTests
+{
+    [Test]
+    public async Task 接続先の空白と長さとポート範囲を検証する()
+    {
+        var random = new Random(5432);
+        int[] boundaries = [0, 1, 252, 253, 254];
+        int[] ports = [int.MinValue, -1, 0, 1, 65535, 65536, int.MaxValue];
+        for (var i = 0; i < 512; i++)
+        {
+            var length = i < boundaries.Length ? boundaries[i] : random.Next(260);
+            var host = new string((char)random.Next('a', 'z' + 1), length);
+            var embeddedSpace = i >= boundaries.Length && length > 1 && random.Next(2) == 0;
+            if (embeddedSpace)
+                host = host.Insert(random.Next(1, length), "\u3000");
+
+            var result = HostName.Create($"\t{host} \r\n");
+            await Assert.That(result.IsSuccess).IsEqualTo(!embeddedSpace && length is > 0 and <= 253);
+            if (result.IsSuccess)
+                await Assert.That(result.Value.ToString()).IsEqualTo(host);
+
+            var number = i < ports.Length ? ports[i] : random.Next(-1000, 70000);
+            var port = Port.Create(number);
+            await Assert.That(port.IsSuccess).IsEqualTo(number > 0 && number <= ushort.MaxValue);
+            if (port.IsSuccess)
+                await Assert.That(port.Value.ToString()).IsEqualTo(number.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+    }
+}
